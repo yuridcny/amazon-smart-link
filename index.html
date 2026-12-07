@@ -1,1 +1,221 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amazon Smart Link Generator</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 30px 16px;
+  background: #10131a;
+  color: #f5f5f5;
+  font-family: Arial, sans-serif;
+}
+.container {
+  max-width: 700px;
+  margin: auto;
+}
+h1 { font-size: 27px; }
+p { color: #aab1c0; line-height: 1.5; }
+textarea, input {
+  width: 100%;
+  padding: 14px;
+  background: #1b2230;
+  border: 1px solid #394456;
+  border-radius: 8px;
+  color: white;
+  font-size: 14px;
+}
+textarea { height: 150px; resize: vertical; }
+button {
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffad33;
+  color: #171717;
+  font-weight: bold;
+  cursor: pointer;
+}
+button.secondary {
+  background: #303b4d;
+  color: white;
+}
+button:disabled { opacity: .5; }
+.card {
+  background: #1b2230;
+  border: 1px solid #394456;
+  padding: 18px;
+  border-radius: 12px;
+  margin-top: 18px;
+}
+.result {
+  border-top: 1px solid #394456;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.small { font-size: 12px; color: #9ba8bc; }
+a { color: #ffbd59; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div id="generator">
+  <h1>Amazon Smart Link Generator</h1>
+  <p>Convert your Amazon affiliate links into shareable links with app-opening options.</p>
+
+  <div class="card">
+    <h3>Paste Amazon affiliate links</h3>
+    <textarea id="links" placeholder="Paste one Amazon link per line..."></textarea>
+    <br><br>
+    <button onclick="generate()">Generate Smart Links</button>
+  </div>
+
+  <div id="results" class="card hidden">
+    <h3>Generated links</h3>
+    <div id="output"></div>
+    <button class="secondary" onclick="copyAll()">Copy All Links</button>
+  </div>
+</div>
+
+<div id="landing" class="hidden">
+  <div class="card">
+    <h1>Amazon Smart Link</h1>
+    <p>Your product is ready. Choose how you want to open it.</p>
+    <button style="width:100%" onclick="openAmazon()">
+      Open in Amazon
+    </button>
+    <br><br>
+    <button class="secondary" style="width:100%" onclick="continueBrowser()">
+      Continue in Browser
+    </button>
+    <p class="small">If the Amazon app is installed, your device may open the product there. Otherwise, use the browser option.</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+const BASE_URL =
+  "https://yuridcny.github.io/amazon-smart-link/";
+
+let generatedLinks = [];
+
+function validAmazon(url) {
+  try {
+    const parsed = new URL(url);
+    return /(^|\.)amazon\.[a-z.]+$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function getASIN(url) {
+  const match = url.match(
+    /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i
+  );
+  return match ? match[1].toUpperCase() : null;
+}
+
+function generate() {
+  const lines = document.getElementById("links")
+    .value.split(/\n/)
+    .map(x => x.trim())
+    .filter(Boolean);
+
+  const output = document.getElementById("output");
+  output.innerHTML = "";
+  generatedLinks = [];
+
+  let count = 0;
+
+  lines.forEach((original, index) => {
+    if (!validAmazon(original)) {
+      output.innerHTML +=
+        `<div class="result">Invalid Amazon URL: ${index + 1}</div>`;
+      return;
+    }
+
+    const asin = getASIN(original);
+
+    if (!asin) {
+      output.innerHTML +=
+        `<div class="result">Could not detect ASIN: ${index + 1}</div>`;
+      return;
+    }
+
+    const shareLink = BASE_URL + "?url=" +
+      encodeURIComponent(original);
+
+    generatedLinks.push(shareLink);
+    count++;
+
+    const item = document.createElement("div");
+    item.className = "result";
+
+    const title = document.createElement("strong");
+    title.textContent = "Product " + count + " - " + asin;
+
+    const link = document.createElement("p");
+    link.textContent = shareLink;
+
+    const copy = document.createElement("button");
+    copy.textContent = "Copy Smart Link";
+    copy.onclick = () => copyText(shareLink);
+
+    item.append(title, link, copy);
+    output.appendChild(item);
+  });
+
+  document.getElementById("results").classList.remove("hidden");
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text)
+    .then(() => alert("Link copied!"))
+    .catch(() => alert("Copy failed. Try selecting the link manually."));
+}
+
+function copyAll() {
+  copyText(generatedLinks.join("\n"));
+}
+
+const params = new URLSearchParams(location.search);
+const destination = params.get("url");
+
+if (destination) {
+  if (validAmazon(destination)) {
+    document.getElementById("generator").classList.add("hidden");
+    document.getElementById("landing").classList.remove("hidden");
+  } else {
+    document.getElementById("landing").innerHTML =
+      "<p>Invalid Amazon destination.</p>";
+  }
+}
+
+function openAmazon() {
+  const url = new URL(destination);
+
+  const fallback = encodeURIComponent(destination);
+
+  const intent = "intent://" + url.host + url.pathname +
+    url.search +
+    "#Intent;scheme=https;" +
+    "package=com.amazon.mShop.android.shopping;" +
+    "S.browser_fallback_url=" + fallback +
+    ";end";
+
+  location.href = intent;
+}
+
+function continueBrowser() {
+  location.href = destination;
+}
+</script>
+</body>
+</html>
